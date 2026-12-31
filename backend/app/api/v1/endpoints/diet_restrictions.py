@@ -5,6 +5,7 @@ Diet Restriction endpoints.
 from fastapi import APIRouter, Depends, HTTPException, Query
 from supabase import Client
 
+from app.api.deps.auth import require_admin
 from app.api.deps.supabase import get_supabase_admin
 from app.api.schemas.diet_restrictions import (
     ListDietRestrictionsResponse,
@@ -27,11 +28,11 @@ async def get_diet_restrictions(
     List rows from `public.diet_restrictions`.
     Use `is_custom=false` to list preset options for onboarding.
     """
+    if is_custom:
+        raise HTTPException(403, "Use your profile to view custom selections.")
     try:
         query = supabase.table("diet_restrictions").select("*")
-        if is_custom is not None:
-            query = query.eq("is_custom", is_custom)
-        response = query.limit(limit).execute()
+        response = query.eq("is_custom", False).limit(limit).execute()
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Supabase query failed: {exc}") from exc
 
@@ -50,6 +51,7 @@ async def get_diet_restriction(
         response = (
             supabase.table("diet_restrictions")
             .select("*")
+            .eq("is_custom", False)
             .eq("id", id)
             .execute()
         )
@@ -62,7 +64,7 @@ async def get_diet_restriction(
     return rows[0]
 
 
-@router.post("/", response_model=DietRestrictionRow)
+@router.post("/", response_model=DietRestrictionRow, dependencies=[Depends(require_admin)])
 async def create_diet_restriction(
     body: DietRestrictionCreate,  # The parsed request (dictionary)
     supabase: Client = Depends(get_supabase_admin),
@@ -83,7 +85,7 @@ async def create_diet_restriction(
     return rows[0]
 
 
-@router.patch("/{id}", response_model=DietRestrictionRow)
+@router.patch("/{id}", response_model=DietRestrictionRow, dependencies=[Depends(require_admin)])
 async def update_diet_restriction(
     id: int,
     body: DietRestrictionUpdate,  # The parsed request (dictionary)
@@ -114,7 +116,7 @@ async def update_diet_restriction(
     return rows[0]
 
 
-@router.delete("/{id}", response_model=DietRestrictionDeleteResponse)
+@router.delete("/{id}", response_model=DietRestrictionDeleteResponse, dependencies=[Depends(require_admin)])
 async def delete_diet_restriction(
     id: int,
     supabase: Client = Depends(get_supabase_admin),

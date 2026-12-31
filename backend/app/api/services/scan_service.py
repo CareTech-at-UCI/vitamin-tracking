@@ -109,7 +109,7 @@ def save_meal_image(
     try:
         bucket.upload(image_path, image_bytes, {"content-type": content_type})
     except Exception:
-        logger.exception("Failed to upload scan image for meal %s", meal_id)
+        logger.warning("Failed to upload scan image")
         return None
 
     try:
@@ -117,11 +117,11 @@ def save_meal_image(
             {"user_id": user_id, "meal_id": meal_id, "image_path": image_path}
         ).execute()
     except Exception:
-        logger.exception("Failed to record scan image for meal %s", meal_id)
+        logger.warning("Failed to record scan image")
         try:
             bucket.remove([image_path])
         except Exception:
-            logger.exception("Failed to remove orphaned scan image %s", image_path)
+            logger.warning("Failed to remove orphaned scan image")
         return None
 
     return image_path

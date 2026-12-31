@@ -5,6 +5,7 @@ Nutrient endpoints.
 from fastapi import APIRouter, Depends, HTTPException
 from supabase import Client
 
+from app.api.deps.auth import require_admin
 from app.api.deps.supabase import get_supabase_admin
 from app.api.schemas.nutrients import (
     ListNutrientsResponse,
@@ -17,7 +18,7 @@ from app.api.schemas.nutrients import (
 router = APIRouter()
 
 
-@router.post("/", response_model=NutrientRow, status_code=201)
+@router.post("/", response_model=NutrientRow, status_code=201, dependencies=[Depends(require_admin)])
 async def create_nutrient(
     body: NutrientCreate,
     supabase: Client = Depends(get_supabase_admin),
@@ -82,7 +83,7 @@ async def get_nutrient(
     return rows[0]
 
 
-@router.patch("/{nutrient_id}", response_model=NutrientRow)
+@router.patch("/{nutrient_id}", response_model=NutrientRow, dependencies=[Depends(require_admin)])
 async def update_nutrient(
     nutrient_id: int,
     body: NutrientUpdate,
@@ -110,7 +111,7 @@ async def update_nutrient(
     return rows[0]
 
 
-@router.delete("/{nutrient_id}", response_model=NutrientDeleteResponse)
+@router.delete("/{nutrient_id}", response_model=NutrientDeleteResponse, dependencies=[Depends(require_admin)])
 async def delete_nutrient(
     nutrient_id: int,
     supabase: Client = Depends(get_supabase_admin),

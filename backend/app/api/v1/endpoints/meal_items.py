@@ -5,6 +5,8 @@ Meal items endpoints.
 from fastapi import APIRouter, Depends, HTTPException, Query
 from supabase import Client
 
+from app.api.deps.auth import CurrentUserId
+from app.api.deps.ownership import require_item, require_meal
 from app.api.deps.supabase import get_supabase_admin
 from app.api.schemas.meal_items import (
     ListMealItemsResponse,
@@ -18,25 +20,9 @@ from app.api.schemas.meal_items import (
 router = APIRouter()
 
 
-def _ensure_meal_exists(supabase: Client, meal_id: int) -> None:
-    """Raise 404 when the meal_id does not exist in `meals`."""
-    try:
-        response = (
-            supabase.table("meals")
-            .select("id")
-            .eq("id", meal_id)
-            .limit(1)
-            .execute()
-        )
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Supabase meal lookup failed: {exc}") from exc
-
-    if not (response.data or []):
-        raise HTTPException(status_code=404, detail="Meal not found")
-
-
 @router.get("/", response_model=ListMealItemsResponse)
 async def get_meal_items(
+    current: CurrentUserId,
     limit: int = Query(default=20, ge=1, le=100), # change limits as needed idk
     supabase: Client = Depends(get_supabase_admin),
 ):
@@ -44,7 +30,9 @@ async def get_meal_items(
     try:
         response = (
             supabase.table("meal_items")
-            .select("*").limit(limit)
+            .select("*, meals!inner(user_id)")
+            .eq("meals.user_id", current)
+            .limit(limit)
             .execute()
         )
     except Exception as exc:
@@ -56,10 +44,12 @@ async def get_meal_items(
 
 @router.post("/", response_model=MealItemRow)
 async def create_meal_item(
+    current: CurrentUserId,
     body: MealItemCreate,
     supabase: Client = Depends(get_supabase_admin),
 ):
     """Create a meal item"""
+    require_meal(supabase, body.meal_id, current)
     try:
         response = (
             supabase.table("meal_items")
@@ -83,13 +73,14 @@ async def create_meal_item(
 
 @router.get("/meal/{meal_id}", response_model=ListMealItemsResponse)
 async def get_meal_items_by_meal(
+    current: CurrentUserId,
     meal_id: int,
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     supabase: Client = Depends(get_supabase_admin),
 ):
     """List all meal items for one meal id."""
-    _ensure_meal_exists(supabase, meal_id)
+    require_meal(supabase, meal_id, current)
 
     try:
         response = (
@@ -109,12 +100,13 @@ async def get_meal_items_by_meal(
 
 @router.put("/meal/{meal_id}/sync", response_model=ListMealItemsResponse)
 async def sync_meal_items(
+    current: CurrentUserId,
     meal_id: int,
     body: MealItemSyncCreate,
     supabase: Client = Depends(get_supabase_admin),
 ):
     """Overwrite a meal's item list while preserving existing item IDs when possible."""
-    _ensure_meal_exists(supabase, meal_id)
+    require_meal(supabase, meal_id, current)
 
     seen_ids: set[int] = set()
     requested_ids: list[int] = []
@@ -152,7 +144,7 @@ async def sync_meal_items(
 
     if ids_to_delete:
         try:
-            supabase.table("meal_items").delete().in_("id", ids_to_delete).execute()
+            supabase.table("meal_items").delete().eq("meal_id", meal_id).in_("id", ids_to_delete).execute()
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"Supabase delete failed: {exc}") from exc
 
@@ -165,7 +157,7 @@ async def sync_meal_items(
             "item_name": item.item_name,
         }
         try:
-            supabase.table("meal_items").update(update_data).eq("id", item.id).execute()
+            supabase.table("meal_items").update(update_data).eq("meal_id", meal_id).eq("id", item.id).execute()
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"Supabase update failed: {exc}") from exc
 
@@ -202,10 +194,12 @@ async def sync_meal_items(
 
 @router.get("/{item_id}", response_model=MealItemRow)
 async def get_meal_item(
+    current: CurrentUserId,
     item_id: int,
     supabase: Client = Depends(get_supabase_admin),
 ):
     """Get a single meal item by ID"""
+    require_item(supabase, item_id, current)
     try:
         response = (
             supabase.table("meal_items")
@@ -227,11 +221,13 @@ async def get_meal_item(
 
 @router.put("/{item_id}", response_model=MealItemRow)
 async def update_meal_item(
+    current: CurrentUserId,
     item_id: int,
     body: MealItemUpdate,
     supabase: Client = Depends(get_supabase_admin),
 ):
     """Update a meal item"""
+    require_item(supabase, item_id, current)
 
     # only mutable fields are accepted; meal_id is immutable after create
     update_data = {}
@@ -262,10 +258,12 @@ async def update_meal_item(
 
 @router.delete("/{item_id}", response_model=MealItemDeleteResponse)
 async def delete_meal_item(
+    current: CurrentUserId,
     item_id: int,
     supabase: Client = Depends(get_supabase_admin),
 ):
     """Delete a meal item"""
+    require_item(supabase, item_id, current)
     try:
         response = (
             supabase.table("meal_items")

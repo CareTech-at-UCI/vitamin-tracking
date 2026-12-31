@@ -93,7 +93,7 @@ async def patch_onboarding_step(
     try:
         body = STEP_SCHEMAS[step_key].model_validate(raw_body)
     except ValidationError as e:
-        raise HTTPException(status_code=422, detail=e.errors()) from e
+        raise HTTPException(status_code=422, detail=e.errors(include_input=False, include_context=False, include_url=False)) from e
 
     if step_key == "restrictions":
         assert isinstance(body, RestrictionsStepPayload)

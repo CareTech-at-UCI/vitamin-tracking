@@ -75,9 +75,10 @@ On Windows, use `py -3.12 -m venv backend/.venv`, substitute `.venv\Scripts\pyth
 
 ### Quick checks
 
-1. Open [FastAPI docs](http://127.0.0.1:8000/docs) to check the API process. Open [nutrients](http://127.0.0.1:8000/api/v1/nutrients/) to check database connectivity. If the docs work but data requests fail with a DNS error, check the project URL and [Supabase project status](https://supabase.com/dashboard).
-2. Open [the workshop](http://localhost:3000/workshop) and click Refresh to check the browser → API → database path. The workshop uses a shared demo table.
-3. Open [scan instructions](http://localhost:3000/scan) to check camera access. [Dashboard preview](http://localhost:3000/dashboard?sample=1) uses sample data for the chart in development. Use a test account to verify personalized data.
+1. Open [health](http://127.0.0.1:8000/health) to check that the API process is ready. [FastAPI docs](http://127.0.0.1:8000/docs) lists the endpoints. A direct visit to [nutrients](http://127.0.0.1:8000/api/v1/nutrients/) should return 401 without a bearer token.
+2. [Sign in](http://localhost:3000/login) using a test account. Check that the dashboard, profile and recent foods load, then sign out from Profile. Visiting the dashboard while signed out should return you to login. If live requests fail, check the configured project URL and [Supabase status](https://supabase.com/dashboard).
+3. While signed in, open [scan instructions](http://localhost:3000/scan) to check camera access. [Dashboard preview](http://localhost:3000/dashboard?sample=1) uses sample data for the chart in development.
+4. For local teaching sessions only, set `ENABLE_WORKSHOP=true` in `backend/.env`, restart FastAPI and open [the workshop](http://localhost:3000/workshop) in development. All signed-in participants share the same demo data. Keep this flag off in deployed environments.
 
 Run automated checks from the repository root. The backend tests use mocks. The frontend build checks production compilation.
 
@@ -90,7 +91,12 @@ Run automated checks from the repository root. The backend tests use mocks. The 
 
 Routine local startup needs no database migrations. Track schema changes in `supabase/migrations/`. The SQL in `db/schema/` is for reference. The first migration expects existing tables, and two migrations share version `20261001000000`. Reconcile the baseline and version history against an isolated database before provisioning a new environment.
 
-Keep the API on loopback until routes accessing personal data enforce authentication and ownership. Test onboarding, scan logging, meal edits and deletion, dashboard totals and profile updates with separate test accounts before a public release.
+### Security and rollout
+
+- All `/api/v1` requests require a Supabase bearer token. The API verifies the session and checks ownership before using the service role. The user directory, direct user creation and writes to shared catalogs require a server-managed boolean `app_metadata.vitamind_admin` flag. Regular registration goes through Supabase Auth.
+- [The access migration](supabase/migrations/20261230000000_restrict_direct_data_access.sql) targets the existing PostgreSQL 15+ schema. It revokes browser access to app tables and nutrition views. Auth and private Storage access remain separate. Check for other direct clients before rollout. Run [the SQL checks](supabase/tests/data_access.sql) with `psql -v ON_ERROR_STOP=1` against an isolated migrated database.
+- The API limits each IP to 180 requests per minute and each account to 12 combined scan requests per minute per worker. Uploads must be still JPEG, PNG or WebP images up to 10 MiB and 16 megapixels. Configure shared limits, trusted proxy addresses and HTTPS at the hosting layer before scaling.
+- Before release, test with two separate accounts in staging. Verify onboarding, meal scans and private images, meal edits and deletion, dashboard totals, profile updates and sign-out. Confirm that each account only sees and changes its own data.
 
 ## Feedback and Contributing
 At CareTech, we highly value giving and receiving constructive feedback because we know each individual's thoughts and experiences make our app better adjusted for users. 

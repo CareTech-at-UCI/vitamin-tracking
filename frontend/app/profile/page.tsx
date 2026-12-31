@@ -10,6 +10,7 @@ import EditProfileModal from "./_components/EditProfileModal";
 
 import { useCallback, useEffect, useState } from "react";
 import { getProfile, type Profile } from "@/lib/profile/api";
+import { createClient } from "@/utils/supabase/client";
 import { profilePictureToAvatarSrc } from "@/lib/profile/avatars";
 import Image from "next/image";
 import { HiPencil } from "react-icons/hi";
@@ -18,6 +19,21 @@ export default function Profile() {
     const [loading, setLoading] = useState(true);
     const [profileData, setProfileData] = useState<Profile | null>(null);
     const [isEditOpen, setIsEditOpen] = useState(false);
+    const [signingOut, setSigningOut] = useState(false);
+    const [signOutFailed, setSignOutFailed] = useState(false);
+
+    async function signOut() {
+        setSigningOut(true);
+        setSignOutFailed(false);
+        try {
+            const { error } = await createClient().auth.signOut({ scope: "local" });
+            if (error) throw error;
+            window.location.replace("/login");
+        } catch {
+            setSignOutFailed(true);
+            setSigningOut(false);
+        }
+    }
 
     const [avatarSrc, setAvatarSrc] = useState(
         "/assets/avatars/tomato.svg"
@@ -159,7 +175,7 @@ export default function Profile() {
                             </p>
                         </div>
 
-                        <div className="col-span-2 lg:order-last lg:w-full">
+                        <div className="col-span-2 flex flex-wrap items-center gap-3 lg:order-last lg:w-full">
                             <button
                                 type="button"
                                 onClick={() => setIsEditOpen(true)}
@@ -168,6 +184,15 @@ export default function Profile() {
                                 <span>Edit Profile</span>
                                 <HiPencil color="#FFFDEE" />
                             </button>
+                            <button
+                                type="button"
+                                disabled={signingOut}
+                                onClick={signOut}
+                                className="rounded-full border border-primary px-4 py-2 font-body font-medium text-primary disabled:opacity-60"
+                            >
+                                {signingOut ? "Signing out…" : "Sign out"}
+                            </button>
+                            {signOutFailed && <p role="alert">Could not sign out. Please try again.</p>}
                         </div>
 
                         <div className="col-span-2 grid w-full min-w-0 grid-cols-2 gap-3 sm:gap-6 lg:ml-[5vw] lg:mt-5 lg:w-auto">

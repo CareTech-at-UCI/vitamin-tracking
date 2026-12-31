@@ -6,7 +6,10 @@ Includes all endpoint routers in one place.
 
 # NOTE: be sure to add all new endpoint routers here so that they are included in the API and accessible via the API routes
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+
+from app.api.core.config import get_settings
+from app.api.deps.auth import get_current_user_id
 
 from .endpoints import (
     meals,
@@ -27,12 +30,13 @@ from .endpoints import (
     scan,
 )
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user_id)])
 
 router.include_router(users.router, prefix="/users", tags=["users"])
 router.include_router(meals.router, prefix="/meals", tags=["meals"])
 router.include_router(meal_items.router, prefix="/meal_items", tags=["meal_items"])
-router.include_router(todos.router, prefix="/todos", tags=["todos"])
+if get_settings().enable_workshop:
+    router.include_router(todos.router, prefix="/todos", tags=["todos"])
 router.include_router(diet_restrictions.router, prefix="/diet_restrictions", tags=["diet_restrictions"])
 router.include_router(dietary_plans.router, prefix="/dietary_plans", tags=["dietary_plans"])
 router.include_router(user_diet_restrictions.router, prefix="/user-diet-restrictions", tags=["user-diet-restrictions"])

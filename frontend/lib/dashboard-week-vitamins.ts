@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 
-const DEFAULT_API_BASE = "http://127.0.0.1:8000";
+import { apiFetch } from "@/lib/api";
 
 type DashboardWeekVitamin = {
   nutrient_id: number;
@@ -37,11 +37,6 @@ type DashboardWeekState = {
   error: string | null;
 };
 
-function getApiBaseUrl(): string {
-  const base = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
-  return base ?? DEFAULT_API_BASE;
-}
-
 function toVitaminId(name: string): string {
   return name
     .toLowerCase()
@@ -50,19 +45,11 @@ function toVitaminId(name: string): string {
 }
 
 async function fetchDashboardWeek(userId: string): Promise<DashboardWeekResponse> {
-  const base = getApiBaseUrl();
-  const url = new URL(`${base}/api/v1/dashboard/week`);
-  url.searchParams.set("user_id", userId);
-  url.searchParams.set("time_zone", Intl.DateTimeFormat().resolvedOptions().timeZone);
-
-  const res = await fetch(url.toString(), { cache: "no-store" });
-
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`GET /api/v1/dashboard/week failed (${res.status}): ${text}`);
-  }
-
-  return res.json() as Promise<DashboardWeekResponse>;
+  const params = new URLSearchParams({
+    user_id: userId,
+    time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  });
+  return apiFetch(`/api/v1/dashboard/week?${params}`);
 }
 
 function pickWeekVitamins(response: DashboardWeekResponse): DashboardVitaminCard[] {

@@ -3,11 +3,11 @@ Meal endpoints.
 """
 
 from datetime import date, datetime, time, timedelta, timezone
-from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from supabase import Client
 
+from app.api.deps.auth import CurrentUserId, OwnUserId
 from app.api.deps.supabase import get_supabase_admin
 from app.api.schemas.meals import (
     ListMealsResponse,
@@ -25,6 +25,7 @@ RECENT_FOODS_MEAL_KEYS = ("breakfast", "lunch", "dinner", "snacks")
 
 @router.get("/", response_model=ListMealsResponse)
 async def get_meals(
+    current: CurrentUserId,
     limit: int = Query(default=20, ge=1, le=100), # change limits as needed
     supabase: Client = Depends(get_supabase_admin),
 ):
@@ -33,6 +34,7 @@ async def get_meals(
         response = (
             supabase.table("meals")
             .select("*")
+            .eq("user_id", current)
             .limit(limit)
             .execute()
         )
@@ -44,7 +46,7 @@ async def get_meals(
 
 @router.get("/user/{user_id}", response_model=ListMealsResponse)
 async def get_user_meals(
-    user_id: UUID,
+    user_id: OwnUserId,
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     start_date: datetime | None = Query(default=None),
@@ -87,7 +89,7 @@ async def get_user_meals(
 
 @router.get("/recent-foods", response_model=RecentFoodsDayResponse)
 async def get_recent_foods_for_day(
-    user_id: UUID = Query(...),
+    user_id: OwnUserId,
     date_value: date = Query(..., alias="date"),
     start_at: datetime | None = Query(default=None),
     end_at: datetime | None = Query(default=None),
@@ -157,6 +159,7 @@ async def get_recent_foods_for_day(
         scans_response = (
             supabase.table("meal_scans")
             .select("meal_id, image_path")
+            .eq("user_id", str(user_id))
             .in_("meal_id", meal_ids)
             .order("created_at")
             .execute()
@@ -186,17 +189,20 @@ async def get_recent_foods_for_day(
 
 @router.post("/", response_model=MealRow)
 async def create_meal(
+    current: CurrentUserId,
     body: MealCreate,
     supabase: Client = Depends(get_supabase_admin),
 ):
     """
     Create a new meal entry
     """
+    if body.user_id is not None and str(body.user_id) != current:
+        raise HTTPException(403, "Access denied.")
     try:
         response = (
             supabase.table("meals")
             .insert({
-                "user_id": str(body.user_id),
+                "user_id": current,
                 "consumed_at": body.consumed_at.isoformat(),
                 "type": body.type.value,
                 "notes": body.notes,
@@ -216,6 +222,7 @@ async def create_meal(
 
 @router.get("/{meal_id}", response_model=MealRow)
 async def get_meal(
+    current: CurrentUserId,
     meal_id: int,
     supabase: Client = Depends(get_supabase_admin),
 ):
@@ -224,7 +231,7 @@ async def get_meal(
         response = (
             supabase.table("meals")
             .select("*")
-            .eq("id", meal_id)
+            .eq("id", meal_id).eq("user_id", current)
             .limit(1)
             .execute()
         )
@@ -241,6 +248,7 @@ async def get_meal(
 
 @router.put("/{meal_id}", response_model=MealRow)
 async def update_meal(
+    current: CurrentUserId,
     meal_id: int,
     body: MealUpdate,
     supabase: Client = Depends(get_supabase_admin),
@@ -260,7 +268,7 @@ async def update_meal(
     try:
         response = (
             supabase.table("meals")
-            .update(update_data).eq("id", meal_id)
+            .update(update_data).eq("id", meal_id).eq("user_id", current)
             .execute()
         )
     except Exception as exc:
@@ -276,6 +284,7 @@ async def update_meal(
 
 @router.delete("/{meal_id}", response_model=MealDeleteResponse)
 async def delete_meal(
+    current: CurrentUserId,
     meal_id: int,
     supabase: Client = Depends(get_supabase_admin),
 ):
@@ -283,7 +292,7 @@ async def delete_meal(
     try:
         response = (
             supabase.table("meals")
-            .delete().eq("id", meal_id)
+            .delete().eq("id", meal_id).eq("user_id", current)
             .execute()
         )
     except Exception as exc:

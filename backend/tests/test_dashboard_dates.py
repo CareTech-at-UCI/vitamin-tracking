@@ -4,6 +4,7 @@ from unittest.mock import Mock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.api.deps.auth import get_current_user_id
 from app.api.deps.supabase import get_supabase_admin
 from app.api.v1.endpoints import dashboard
 
@@ -22,6 +23,7 @@ class DashboardDatesTests(TestCase):
         app.include_router(dashboard.router, prefix="/dashboard")
         self.supabase = Mock()
         app.dependency_overrides[get_supabase_admin] = lambda: self.supabase
+        app.dependency_overrides[get_current_user_id] = lambda: "44728848-87d7-45ea-99d2-e6600c49b8d1"
         self.client = TestClient(app)
 
     def test_late_local_meal_counts_toward_local_day(self) -> None:

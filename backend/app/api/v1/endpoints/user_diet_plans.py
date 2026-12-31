@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from supabase import Client
 
-from app.api.deps.auth import get_current_user_id
+from app.api.deps.auth import OwnUserId, get_current_user_id
 from app.api.deps.supabase import get_supabase_admin
 from app.api.schemas.user_dietary_plans import (
     ListUserDietaryPlansResponse,
@@ -52,7 +52,7 @@ async def _ensure_user_exists(
     response_model=ListUserDietaryPlansResponse,
 )
 async def get_user_dietary_plans(
-    user_id: UUID,
+    user_id: OwnUserId,
     supabase: Client = Depends(get_supabase_admin),
 ):
     """List dietary plans for a user."""
@@ -75,7 +75,7 @@ async def get_user_dietary_plans(
     response_model=ListUserDietaryPlansResponse,
 )
 async def sync_user_dietary_plans_endpoint(
-    user_id: UUID,
+    user_id: OwnUserId,
     body: UserDietaryPlanSyncCreate,
     supabase: Client = Depends(get_supabase_admin),
 ):

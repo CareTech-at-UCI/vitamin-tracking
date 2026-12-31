@@ -1,6 +1,4 @@
-import { createClient } from "@/utils/supabase/client";
-
-const DEFAULT_BASE = "http://127.0.0.1:8000";
+import { apiFetch } from "@/lib/api";
 
 export type RecentFoodsMealKey = "breakfast" | "lunch" | "dinner" | "snacks";
 
@@ -42,39 +40,12 @@ export type RecentFoodsDayResponse = {
   meals: RecentFoodsApiMeals;
 };
 
-export function getRecentFoodsApiBaseUrl(): string {
-  const base = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
-  return base ?? DEFAULT_BASE;
-}
-
-async function mealApiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const supabase = createClient();
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw new Error("Sign in to edit meals.");
-
-  const response = await fetch(`${getRecentFoodsApiBaseUrl()}${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-      ...init.headers,
-    },
-    cache: "no-store",
-  });
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`${init.method ?? "GET"} ${path} failed (${response.status}): ${text}`);
-  }
-  return response.json() as Promise<T>;
-}
-
 export async function getMealEditorDetails(
   mealId: number,
   userId: string,
 ): Promise<MealEditorDetails> {
   const [meal, itemResponse] = await Promise.all([
-    mealApiFetch<{
+    apiFetch<{
       id: number;
       consumed_at: string;
       type: MealEditorDetails["type"];
@@ -82,7 +53,7 @@ export async function getMealEditorDetails(
     }>(
       `/api/v1/meals/${mealId}`,
     ),
-    mealApiFetch<{ items: MealEditorItem[] }>(`/api/v1/meal_items/meal/${mealId}`),
+    apiFetch<{ items: MealEditorItem[] }>(`/api/v1/meal_items/meal/${mealId}`),
   ]);
 
   let nutrients: MealEditorNutrient[] = [];
@@ -92,12 +63,12 @@ export async function getMealEditorDetails(
         itemResponse.items
           .filter((item): item is MealEditorItem & { id: number } => item.id !== undefined)
           .map((item) =>
-            mealApiFetch<{ items: Array<{ nutrient_id: number; quantity: number }> }>(
+            apiFetch<{ items: Array<{ nutrient_id: number; quantity: number }> }>(
               `/api/v1/meal-nutrients/meal/${item.id}`,
             ),
           ),
       ),
-      mealApiFetch<{ items: Array<{ nutrient_id: number; quantity: number }> }>(
+      apiFetch<{ items: Array<{ nutrient_id: number; quantity: number }> }>(
         `/api/v1/nutrient-goals/user/${userId}`,
       ),
     ]);
@@ -113,7 +84,7 @@ export async function getMealEditorDetails(
 
     nutrients = await Promise.all(
       [...totals].map(async ([nutrientId, quantity]) => {
-        const nutrient = await mealApiFetch<{
+        const nutrient = await apiFetch<{
           id: number;
           name: string;
           unit: string | null;
@@ -144,11 +115,11 @@ export async function saveMealEditorDetails(
   meal: Pick<MealEditorDetails, "id" | "consumed_at" | "type" | "notes" | "items">,
 ): Promise<void> {
   const { id, consumed_at, type, notes, items } = meal;
-  await mealApiFetch(`/api/v1/meals/${id}`, {
+  await apiFetch(`/api/v1/meals/${id}`, {
     method: "PUT",
     body: JSON.stringify({ consumed_at, type, notes }),
   });
-  await mealApiFetch(`/api/v1/meal_items/meal/${id}/sync`, {
+  await apiFetch(`/api/v1/meal_items/meal/${id}/sync`, {
     method: "PUT",
     body: JSON.stringify({
       items: items.map(({ id: itemId, item_name, serving_size }) => ({
@@ -161,26 +132,19 @@ export async function saveMealEditorDetails(
 }
 
 export async function deleteMeal(mealId: number): Promise<void> {
-  await mealApiFetch(`/api/v1/meals/${mealId}`, { method: "DELETE" });
+  await apiFetch(`/api/v1/meals/${mealId}`, { method: "DELETE" });
 }
 
 export async function getRecentFoodsDay(
   date: string,
   userId: string,
 ): Promise<RecentFoodsDayResponse> {
-  const base = getRecentFoodsApiBaseUrl();
-  const url = new URL(`${base}/api/v1/meals/recent-foods`);
   const [year, month, day] = date.split("-").map(Number);
-  url.searchParams.set("date", date);
-  url.searchParams.set("user_id", userId);
-  url.searchParams.set("start_at", new Date(year, month - 1, day).toISOString());
-  url.searchParams.set("end_at", new Date(year, month - 1, day + 1).toISOString());
-
-  const response = await fetch(url.toString(), { cache: "no-store" });
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`GET /api/v1/meals/recent-foods failed (${response.status}): ${text}`);
-  }
-
-  return response.json() as Promise<RecentFoodsDayResponse>;
+  const params = new URLSearchParams({
+    date,
+    user_id: userId,
+    start_at: new Date(year, month - 1, day).toISOString(),
+    end_at: new Date(year, month - 1, day + 1).toISOString(),
+  });
+  return apiFetch(`/api/v1/meals/recent-foods?${params}`);
 }

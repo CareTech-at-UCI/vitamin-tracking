@@ -1,6 +1,4 @@
-import { createClient } from "@/utils/supabase/client";
-
-const DEFAULT_API_BASE = "http://127.0.0.1:8000";
+import { apiFetch } from "@/lib/api";
 
 type MatchedFood = {
   id: number;
@@ -42,15 +40,6 @@ export type LogMealResponse = {
   image_path: string | null;
 };
 
-function getApiBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? DEFAULT_API_BASE;
-}
-
-async function readErrorDetail(response: Response, fallback: string): Promise<string> {
-  const body = (await response.json().catch(() => null)) as { detail?: unknown } | null;
-  return typeof body?.detail === "string" ? body.detail : fallback;
-}
-
 export function formatFoodName(name: string): string {
   return name.replace(/-/g, " ");
 }
@@ -67,16 +56,10 @@ export async function inferFoodImage(image: Blob): Promise<DetectedFood[]> {
   const formData = new FormData();
   formData.append("image", image, image instanceof File ? image.name : "capture.jpg");
 
-  const response = await fetch(`${getApiBaseUrl()}/api/v1/scan/infer`, {
+  const result = await apiFetch<InferenceResult>("/api/v1/scan/infer", {
     method: "POST",
     body: formData,
   });
-
-  if (!response.ok) {
-    throw new Error(await readErrorDetail(response, "Food recognition failed. Please try again."));
-  }
-
-  const result = (await response.json()) as InferenceResult;
   return (result.foods ?? []).map((food) => ({
     foodItemId: food.id,
     name: formatFoodName(food.name),
@@ -89,11 +72,6 @@ export async function logScannedMeal(
   image?: Blob | null,
   consumedAt: Date = new Date(),
 ): Promise<LogMealResponse> {
-  const supabase = createClient();
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw new Error("Please sign in to log meals.");
-
   const formData = new FormData();
   formData.append(
     "payload",
@@ -111,14 +89,5 @@ export async function logScannedMeal(
     formData.append("image", image, image instanceof File ? image.name : "capture.jpg");
   }
 
-  const response = await fetch(`${getApiBaseUrl()}/api/v1/scan/log`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}` },
-    body: formData,
-  });
-
-  if (!response.ok) {
-    throw new Error(await readErrorDetail(response, "Failed to log meal. Please try again."));
-  }
-  return response.json() as Promise<LogMealResponse>;
+  return apiFetch("/api/v1/scan/log", { method: "POST", body: formData });
 }
