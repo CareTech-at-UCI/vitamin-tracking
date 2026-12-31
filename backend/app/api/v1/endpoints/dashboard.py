@@ -3,12 +3,12 @@ Dashboard endpoints.
 """
 
 from datetime import date, datetime, time, timedelta, timezone
-from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from supabase import Client
 
+from app.api.deps.auth import OwnUserId
 from app.api.deps.supabase import get_supabase_admin
 from app.api.schemas.dashboard import DashboardWeekResponse
 
@@ -17,7 +17,7 @@ router = APIRouter()
 
 @router.get("/week", response_model=DashboardWeekResponse)
 async def get_dashboard_week(
-    user_id: UUID,
+    user_id: OwnUserId,
     anchor_date: date | None = Query(default=None),
     time_zone: str = Query(default="UTC"),
     supabase: Client = Depends(get_supabase_admin),
@@ -28,7 +28,7 @@ async def get_dashboard_week(
 
     try:
         local_zone = ZoneInfo(time_zone)
-    except ZoneInfoNotFoundError as exc:
+    except (ZoneInfoNotFoundError, ValueError) as exc:
         raise HTTPException(status_code=422, detail="Invalid time zone") from exc
 
     if anchor_date is None:

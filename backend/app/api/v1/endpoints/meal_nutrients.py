@@ -5,6 +5,8 @@ Meal nutrient endpoints.
 from fastapi import APIRouter, Depends, HTTPException
 from supabase import Client
 
+from app.api.deps.auth import CurrentUserId
+from app.api.deps.ownership import require_item
 from app.api.deps.supabase import get_supabase_admin
 from app.api.schemas.meal_nutrients import (
     MealNutrientBatchCreate,
@@ -23,10 +25,12 @@ router = APIRouter()
 
 @router.post("/", response_model=MealNutrientRow, status_code=201)
 async def create_meal_nutrient(
+    current: CurrentUserId,
     body: MealNutrientCreate,
     supabase: Client = Depends(get_supabase_admin),
 ):
     """Link one nutrient to one meal item."""
+    require_item(supabase, body.item_id, current)
     try:
         response = (
             supabase.table("meal_nutrients")
@@ -45,10 +49,12 @@ async def create_meal_nutrient(
 
 @router.post("/batch", response_model=MealNutrientBatchResponse, status_code=201)
 async def create_meal_nutrients_batch(
+    current: CurrentUserId,
     body: MealNutrientBatchCreate,
     supabase: Client = Depends(get_supabase_admin),
 ):
     """Link multiple nutrients to a single meal item in one request."""
+    require_item(supabase, body.item_id, current)
     payload = [
         {
             "item_id": body.item_id,
@@ -73,17 +79,19 @@ async def create_meal_nutrients_batch(
     return {"count": len(rows), "items": rows}
 
 
-@router.get("/meal/{meal_id}", response_model=ListMealNutrientsResponse)
+@router.get("/meal/{item_id}", response_model=ListMealNutrientsResponse)
 async def get_meal_nutrients(
-    meal_id: int,
+    current: CurrentUserId,
+    item_id: int,
     supabase: Client = Depends(get_supabase_admin),
 ):
-    """Retrieve all nutrients linked to a specific meal."""
+    """Retrieve all nutrients linked to a specific meal item."""
+    require_item(supabase, item_id, current)
     try:
         response = (
             supabase.table("meal_nutrients")
             .select("*")
-            .eq("item_id", meal_id)
+            .eq("item_id", item_id)
             .execute()
         )
     except Exception as exc:
@@ -95,12 +103,14 @@ async def get_meal_nutrients(
 
 @router.patch("/item/{item_id}/nutrient/{nutrient_id}", response_model=MealNutrientRow)
 async def update_meal_nutrient(
+    current: CurrentUserId,
     item_id: int,
     nutrient_id: int,
     body: MealNutrientUpdate,
     supabase: Client = Depends(get_supabase_admin),
 ):
     """Update the quantity of a specific nutrient linked to a meal."""
+    require_item(supabase, item_id, current)
     try:
         response = (
             supabase.table("meal_nutrients")
@@ -121,11 +131,13 @@ async def update_meal_nutrient(
 
 @router.put("/meal/{item_id}/sync", response_model=MealNutrientSyncResponse)
 async def sync_meal_nutrients(
+    current: CurrentUserId,
     item_id: int,
     body: MealNutrientSyncCreate,
     supabase: Client = Depends(get_supabase_admin),
 ):
     """Overwrite all nutrients for a meal, delete existing and insert new set."""
+    require_item(supabase, item_id, current)
     try:
         supabase.table("meal_nutrients").delete().eq("item_id", item_id).execute()
     except Exception as exc:
@@ -152,11 +164,13 @@ async def sync_meal_nutrients(
 
 @router.delete("/item/{item_id}/nutrient/{nutrient_id}", response_model=MealNutrientDeleteResponse)
 async def delete_meal_nutrient(
+    current: CurrentUserId,
     item_id: int,
     nutrient_id: int,
     supabase: Client = Depends(get_supabase_admin),
 ):
     """Remove a specific nutrient entry from a meal by item and nutrient id."""
+    require_item(supabase, item_id, current)
     try:
         response = (
             supabase.table("meal_nutrients")

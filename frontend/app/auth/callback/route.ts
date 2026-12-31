@@ -3,16 +3,15 @@ import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 
 export async function GET(request: Request) {
-  const requestUrl = new URL(request.url);
-  const code = requestUrl.searchParams.get("code");
-  const next = requestUrl.searchParams.get("next") ?? "/onboarding";
-  const safeNextPath = next.startsWith("/") ? next : "/onboarding";
-
+  const url = new URL(request.url);
+  const code = url.searchParams.get("code");
+  let destination = "/login";
   if (code) {
-    const cookieStore = await cookies();
-    const supabase = createClient(cookieStore);
-    await supabase.auth.exchangeCodeForSession(code);
+    const supabase = createClient(await cookies());
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (!error) destination = "/onboarding";
   }
-
-  return NextResponse.redirect(new URL(safeNextPath, requestUrl.origin));
+  return NextResponse.redirect(new URL(destination, url.origin), {
+    headers: { "Cache-Control": "private, no-store" },
+  });
 }

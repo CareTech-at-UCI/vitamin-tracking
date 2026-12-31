@@ -2,11 +2,11 @@
 User endpoints.
 """
 from typing import Any
-from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from supabase import Client
 
+from app.api.deps.auth import OwnUserId, require_admin
 from app.api.deps.supabase import get_supabase_admin
 from app.api.schemas.users import (
     UserCreate,
@@ -36,7 +36,7 @@ def _raise_user_write_error(exc: Exception, operation: str) -> None:
     raise HTTPException(status_code=500, detail=f"Supabase {operation} failed") from exc
 
 
-@router.get("/", response_model=ListUserResponse) 
+@router.get("/", response_model=ListUserResponse, dependencies=[Depends(require_admin)])
 async def get_users(
     supabase: Client = Depends(get_supabase_admin),
 ):
@@ -59,7 +59,7 @@ async def get_users(
 
 @router.get("/{user_id}", response_model=UserResponse)
 async def get_user(
-    user_id: UUID,
+    user_id: OwnUserId,
     supabase: Client = Depends(get_supabase_admin),
 ):
     """
@@ -80,7 +80,7 @@ async def get_user(
         raise HTTPException(status_code=404, detail="User not found")
     return rows[0]
 
-@router.post("/", response_model=UserResponse)
+@router.post("/", response_model=UserResponse, dependencies=[Depends(require_admin)])
 async def create_user(
     body: UserCreate,
     supabase: Client = Depends(get_supabase_admin),
@@ -106,7 +106,7 @@ async def create_user(
 
 @router.patch("/{user_id}", response_model=UserResponse)
 async def update_user(
-    user_id: UUID,
+    user_id: OwnUserId,
     body: UserUpdate,
     supabase: Client = Depends(get_supabase_admin),
 ):
@@ -134,7 +134,7 @@ async def update_user(
 
 @router.delete("/{user_id}")
 async def delete_user(
-    user_id: UUID,
+    user_id: OwnUserId,
     supabase: Client = Depends(get_supabase_admin),
 ):
     """

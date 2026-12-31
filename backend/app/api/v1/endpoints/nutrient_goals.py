@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from supabase import Client
 
+from app.api.deps.auth import OwnUserId
 from app.api.deps.supabase import get_supabase_admin
 from app.api.schemas.nutrient_goals import (
     ListNutrientGoalsResponse,
@@ -55,7 +56,7 @@ async def _ensure_nutrient_exists(nutrient_id: int, supabase: Client) -> None:
 
 @router.get("/user/{user_id}", response_model=ListNutrientGoalsResponse)
 async def get_nutrient_goals(
-    user_id: UUID,
+    user_id: OwnUserId,
     supabase: Client = Depends(get_supabase_admin),
 ):
     """Retrieve all daily nutrient targets for a user."""
@@ -77,7 +78,7 @@ async def get_nutrient_goals(
 
 @router.put("/user/{user_id}/sync", response_model=ListNutrientGoalsResponse)
 async def sync_nutrient_goals(
-    user_id: UUID,
+    user_id: OwnUserId,
     body: NutrientGoalSyncCreate,
     supabase: Client = Depends(get_supabase_admin),
 ):
@@ -111,7 +112,7 @@ async def sync_nutrient_goals(
 
 @router.patch("/user/{user_id}/nutrient/{nutrient_id}", response_model=NutrientGoalRow)
 async def update_nutrient_goal(
-    user_id: UUID,
+    user_id: OwnUserId,
     nutrient_id: int,
     body: NutrientGoalUpdate,
     supabase: Client = Depends(get_supabase_admin),
@@ -140,7 +141,7 @@ async def update_nutrient_goal(
 
 @router.delete("/user/{user_id}/nutrient/{nutrient_id}", response_model=NutrientGoalDeleteResponse)
 async def delete_nutrient_goal(
-    user_id: UUID,
+    user_id: OwnUserId,
     nutrient_id: int,
     supabase: Client = Depends(get_supabase_admin),
 ):

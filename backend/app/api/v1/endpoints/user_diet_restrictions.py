@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from supabase import Client
 
-from app.api.deps.auth import get_current_user_id
+from app.api.deps.auth import OwnUserId, get_current_user_id
 from app.api.deps.supabase import get_supabase_admin
 from app.api.schemas.user_diet_restrictions import (
     ListUserDietRestrictionsResponse,
@@ -41,7 +41,7 @@ async def _ensure_user_exists(user_id: UUID, supabase: Client) -> None:
 
 @router.get("/user/{user_id}", response_model=ListUserDietRestrictionsResponse)
 async def get_user_diet_restrictions(
-    user_id: UUID,
+    user_id: OwnUserId,
     supabase: Client = Depends(get_supabase_admin),
 ):
     """List diet restrictions for a user."""
@@ -52,7 +52,7 @@ async def get_user_diet_restrictions(
 
 @router.put("/user/{user_id}/sync", response_model=ListUserDietRestrictionsResponse)
 async def sync_user_diet_restrictions_endpoint(
-    user_id: UUID,
+    user_id: OwnUserId,
     body: UserDietRestrictionSyncCreate,
     supabase: Client = Depends(get_supabase_admin),
 ):

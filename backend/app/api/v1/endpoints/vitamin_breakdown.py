@@ -5,12 +5,12 @@ Aggregate meal nutrients with nutrient_goals for the frontend vitamin breakdown 
 """
 
 from datetime import date, datetime, time, timedelta, timezone
-from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from supabase import Client
 
+from app.api.deps.auth import OwnUserId
 from app.api.deps.supabase import get_supabase_admin
 from app.api.schemas.vitamin_breakdown import (
     VitaminBreakdownResponse,
@@ -163,7 +163,7 @@ async def _fetch_goals(user_id: str, supabase: Client) -> dict[int, float]:
 
 @router.get("/", response_model=VitaminBreakdownResponse)
 async def get_daily_vitamin_breakdown(
-    user_id: UUID,
+    user_id: OwnUserId,
     date: date = Query(..., description="Date in YYYY-MM-DD format"),
     time_zone: str = Query(default="UTC"),
     supabase: Client = Depends(get_supabase_admin),
@@ -182,7 +182,7 @@ async def get_daily_vitamin_breakdown(
 
 @router.get("/week", response_model=VitaminBreakdownResponse)
 async def get_weekly_vitamin_breakdown(
-    user_id: UUID,
+    user_id: OwnUserId,
     anchor_date: date = Query(..., description="End date of the 7-day window (YYYY-MM-DD)"),
     time_zone: str = Query(default="UTC"),
     supabase: Client = Depends(get_supabase_admin),

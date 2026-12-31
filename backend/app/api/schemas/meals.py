@@ -23,7 +23,7 @@ class MealType(str, Enum):
 class MealCreate(BaseModel):
     """Request body for POST /api/v1/meals/"""
     model_config = ConfigDict(extra="forbid")
-    user_id: UUID
+    user_id: UUID | None = None
     consumed_at: datetime
     type: MealType
     notes: str | None = Field(default=None)

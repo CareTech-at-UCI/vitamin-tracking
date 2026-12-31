@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     supabase_service_role_key: str
 
     # API
+    enable_workshop: bool = False
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
     # Roboflow

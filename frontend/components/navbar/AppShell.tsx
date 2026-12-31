@@ -1,6 +1,8 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { useEffect } from "react";
+import { createClient } from "@/utils/supabase/client";
 import Navbar from "./Navbar";
 import MobileNavbar from "./MobileNavbar";
 import { useScanChrome } from "@/app/scan/_components/ScanChromeContext";
@@ -11,6 +13,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const showNav =
     pathname !== "/" && pathname !== "/login" && pathname !== "/signup" && pathname !== "/onboarding";
   const navBlocked = navOverlay === "blur";
+
+  useEffect(() => {
+    if (!["/onboarding", "/dashboard", "/profile", "/recent-foods", "/scan", "/vitamin-breakdown", "/workshop"].includes(pathname)) return;
+    const { data } = createClient().auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" || (event === "INITIAL_SESSION" && !session)) {
+        window.location.replace("/login");
+      }
+    });
+    return () => data.subscription.unsubscribe();
+  }, [pathname]);
 
   return (
     <div className="flex min-h-dvh flex-col">

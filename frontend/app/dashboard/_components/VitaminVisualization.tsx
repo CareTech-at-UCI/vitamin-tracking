@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useSyncExternalStore } from "react";
 import { Info } from "lucide-react";
 import { ROUTES } from "@/constants/routes";
-import { useDashboardWeekVitamins } from "@/lib/dashboard-week-vitamins";
+import type { DashboardWeekState } from "@/lib/dashboard-week-vitamins";
 
 const fallbackColors = ["#77A86E", "#D97961", "#58A0A0", "#B88742", "#7B6DA5"];
 const sampleVitamins = [
@@ -61,8 +61,8 @@ function getSlicePath(startAngle: number, endAngle: number): string {
     return `M ${centerX} ${centerY} L ${startX} ${startY} A ${radius} ${radius} 0 ${largeArc} 1 ${endX} ${endY} Z`;
 }
 
-export function VitaminVisualization({ onToggle }: { onToggle?: () => void }) {
-    const { vitamins, isLoading, error } = useDashboardWeekVitamins();
+export function VitaminVisualization({ week, onToggle }: { week: DashboardWeekState; onToggle?: () => void }) {
+    const { vitamins, isLoading, error } = week;
     const isSamplePreview = useSyncExternalStore(
         subscribeToLocation,
         getSamplePreviewSnapshot,

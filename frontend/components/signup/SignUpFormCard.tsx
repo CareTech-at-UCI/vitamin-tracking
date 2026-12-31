@@ -15,7 +15,7 @@ export function SignUpFormCard() {
     async function handleSignUp(e: React.SubmitEvent<HTMLFormElement>) {
         e.preventDefault();
 
-        const { data, error } = await supabase.auth.signUp({
+        const { error } = await supabase.auth.signUp({
             email,
             password,
             options: {
@@ -30,7 +30,6 @@ export function SignUpFormCard() {
         }
 
         setSuccessMessage("Account created! Check your email to confirm your account.");
-        console.log("Signup data:", data);
     }
 
   return (

@@ -5,6 +5,7 @@ import { HiMagnifyingGlass, HiPencil, HiTrash, HiXMark } from "react-icons/hi2";
 import ModalShell from "@/components/ModalShell";
 import {
   getMealEditorDetails,
+  mealTotals,
   deleteMeal,
   saveMealEditorDetails,
   type MealEditorDetails,
@@ -71,12 +72,13 @@ export default function EditMealModal({ mealId, image, onClose, onSaved }: Props
   }, [mealId]);
 
   const activeItem = meal?.items.find((item) => item.id === activeItemId) ?? meal?.items[0];
+  const totals = useMemo(() => meal ? mealTotals(meal) : [], [meal]);
   const visibleNutrients = useMemo(() => {
     const query = nutrientSearch.trim().toLowerCase();
-    return (meal?.nutrients ?? []).filter((nutrient) =>
+    return totals.filter((nutrient) =>
       nutrient.name.toLowerCase().includes(query),
     );
-  }, [meal?.nutrients, nutrientSearch]);
+  }, [totals, nutrientSearch]);
 
   function updateMeal(patch: Partial<MealEditorDetails>) {
     setMeal((current) => current ? { ...current, ...patch } : current);
@@ -100,7 +102,7 @@ export default function EditMealModal({ mealId, image, onClose, onSaved }: Props
       serving_size: 1,
     };
     setMeal((current) => current ? { ...current, items: [...current.items, newItem] } : current);
-    setActiveItemId(id);
+    setActiveItemId(newItem.id ?? null);
     setFoodSearch("");
   }
 
@@ -161,7 +163,7 @@ export default function EditMealModal({ mealId, image, onClose, onSaved }: Props
     { label: "Protein", match: /protein/i },
   ].map(({ label, match }) => ({
     label,
-    nutrient: meal?.nutrients.find((nutrient) => match.test(nutrient.name)),
+    nutrient: totals.find((nutrient) => match.test(nutrient.name)),
   }));
 
   return (
@@ -372,7 +374,7 @@ export default function EditMealModal({ mealId, image, onClose, onSaved }: Props
                   ))
                 ) : (
                   <p className="p-3 font-secondary text-sm text-secondary/65">
-                    {meal?.nutrients.length ? "No matching nutrients." : "No nutrient details are available for this meal."}
+                    {totals.length ? "No matching nutrients." : "No nutrient details are available for this meal."}
                   </p>
                 )}
               </div>
