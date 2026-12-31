@@ -14,6 +14,7 @@ export type MealEditorItem = {
   meal_id: number;
   item_name: string;
   serving_size: number;
+  perServing?: Array<{ nutrient_id: number; quantity: number }>;
 };
 
 export type MealEditorNutrient = {
@@ -30,7 +31,7 @@ export type MealEditorDetails = {
   type: "breakfast" | "lunch" | "dinner" | "snack";
   notes: string | null;
   items: MealEditorItem[];
-  nutrients: MealEditorNutrient[];
+  nutrients: Array<Omit<MealEditorNutrient, "quantity" | "daily_value"> & { goal?: number }>;
 };
 
 export type RecentFoodsApiMeals = Record<RecentFoodsMealKey, RecentFoodsApiItem[]>;
@@ -56,59 +57,60 @@ export async function getMealEditorDetails(
     apiFetch<{ items: MealEditorItem[] }>(`/api/v1/meal_items/meal/${mealId}`),
   ]);
 
-  let nutrients: MealEditorNutrient[] = [];
+  let nutrients: MealEditorDetails["nutrients"] = [];
+  let items = itemResponse.items;
   try {
-    const [itemNutrients, goalsResponse] = await Promise.all([
-      Promise.all(
-        itemResponse.items
-          .filter((item): item is MealEditorItem & { id: number } => item.id !== undefined)
-          .map((item) =>
-            apiFetch<{ items: Array<{ nutrient_id: number; quantity: number }> }>(
-              `/api/v1/meal-nutrients/meal/${item.id}`,
-            ),
-          ),
-      ),
+    const [withPortions, goals, catalog] = await Promise.all([
+      Promise.all(items.map(async (item) => {
+        const { items: amounts } = await apiFetch<{
+          items: Array<{ nutrient_id: number; quantity: number }>;
+        }>(`/api/v1/meal-nutrients/meal/${item.id}`);
+        return {
+          ...item,
+          perServing: amounts.map(({ nutrient_id, quantity }) => ({
+            nutrient_id,
+            quantity: Number(quantity) / Math.max(1, item.serving_size),
+          })),
+        };
+      })),
       apiFetch<{ items: Array<{ nutrient_id: number; quantity: number }> }>(
         `/api/v1/nutrient-goals/user/${userId}`,
       ),
+      apiFetch<{ items: Array<{ id: number; name: string; unit: string | null }> }>(
+        "/api/v1/nutrients/",
+      ),
     ]);
-    const totals = new Map<number, number>();
-    for (const response of itemNutrients) {
-      for (const nutrient of response.items) {
-        totals.set(
-          nutrient.nutrient_id,
-          (totals.get(nutrient.nutrient_id) ?? 0) + Number(nutrient.quantity),
-        );
-      }
-    }
-
-    nutrients = await Promise.all(
-      [...totals].map(async ([nutrientId, quantity]) => {
-        const nutrient = await apiFetch<{
-          id: number;
-          name: string;
-          unit: string | null;
-        }>(`/api/v1/nutrients/${nutrientId}`);
-        const dailyValue = goalsResponse.items.find(
-          (goal) => goal.nutrient_id === nutrientId,
-        )?.quantity;
-        return {
-          nutrient_id: nutrientId,
-          name: nutrient.name,
-          unit: nutrient.unit,
-          quantity,
-          daily_value:
-            dailyValue && dailyValue > 0
-              ? Math.round((quantity / dailyValue) * 100)
-              : null,
-        };
-      }),
-    );
+    items = withPortions;
+    nutrients = catalog.items.map(({ id, name, unit }) => ({
+      nutrient_id: id,
+      name,
+      unit,
+      goal: goals.items.find((goal) => goal.nutrient_id === id)?.quantity,
+    }));
   } catch {
+    // Keep the meal editable if nutrient details are unavailable.
     nutrients = [];
   }
 
-  return { ...meal, items: itemResponse.items, nutrients };
+  return { ...meal, items, nutrients };
+}
+
+export function mealTotals(meal: MealEditorDetails): MealEditorNutrient[] {
+  const totals = new Map<number, number>();
+  for (const item of meal.items) {
+    for (const { nutrient_id, quantity } of item.perServing ?? []) {
+      totals.set(nutrient_id, (totals.get(nutrient_id) ?? 0) + quantity * item.serving_size);
+    }
+  }
+  return meal.nutrients.flatMap(({ goal, ...nutrient }) => {
+    const quantity = totals.get(nutrient.nutrient_id);
+    if (quantity === undefined) return [];
+    return [{
+      ...nutrient,
+      quantity,
+      daily_value: goal && goal > 0 ? Math.round((quantity / goal) * 100) : null,
+    }];
+  });
 }
 
 export async function saveMealEditorDetails(
