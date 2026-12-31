@@ -8,7 +8,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from supabase import Client
 
 from app.api.deps.auth import CurrentUserId, OwnUserId
+from app.api.deps.ownership import require_meal
 from app.api.deps.supabase import get_supabase_admin
+from app.api.services.scan_service import remove_meal_images
 from app.api.schemas.meals import (
     ListMealsResponse,
     MealCreate,
@@ -283,12 +285,19 @@ async def update_meal(
 
 
 @router.delete("/{meal_id}", response_model=MealDeleteResponse)
-async def delete_meal(
+def delete_meal(
     current: CurrentUserId,
     meal_id: int,
     supabase: Client = Depends(get_supabase_admin),
 ):
-    """Delete a meal entry"""
+    """Delete the owner's photos before cascading away their storage paths."""
+    require_meal(supabase, meal_id, current)
+    try:
+        remove_meal_images(supabase, current, meal_id)
+    except Exception as exc:
+        # Keep the meal and its paths for a retry if Storage is unavailable.
+        raise HTTPException(503, "Unable to remove meal photos.") from exc
+
     try:
         response = (
             supabase.table("meals")
@@ -301,5 +310,4 @@ async def delete_meal(
     if not response.data:
         raise HTTPException(status_code=404, detail="Meal not found")
     
-    # delete
     return {"deleted": True, "id": meal_id}

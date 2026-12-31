@@ -159,6 +159,49 @@ class SecurityTests(TestCase):
             self.db.auth.get_user.assert_called_once_with("test-session")
             self.assertIn("no-store", response.headers["cache-control"])
 
+    def test_meal_delete_removes_only_owned_images_before_cascade(self):
+        paths = [f"{OWNER}/3/a.jpg", f"{OWNER}/3/b.webp"]
+        self.query.execute.side_effect = [
+            Mock(data=[{"id": 3}]), Mock(data=[{"image_path": p} for p in paths]),
+            Mock(data=[{"id": 3}]),
+        ]
+        response = self.client.delete(API + "/meals/3")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.query.eq.call_args_list, [
+            call("id", 3), call("user_id", OWNER),
+            call("user_id", OWNER), call("meal_id", 3),
+            call("id", 3), call("user_id", OWNER),
+        ])
+        self.db.storage.from_.assert_called_once_with("scan-images")
+        self.db.storage.from_.return_value.remove.assert_called_once_with(paths)
+        self.query.delete.assert_called_once()
+
+    def test_meal_delete_without_photos_skips_storage(self):
+        self.query.execute.side_effect = [Mock(data=[{"id": 3}]), Mock(data=[]), Mock(data=[{"id": 3}])]
+        self.assertEqual(self.client.delete(API + "/meals/3").status_code, 200)
+        self.db.storage.from_.assert_not_called()
+
+    def test_meal_delete_keeps_record_on_storage_failure(self):
+        self.query.execute.side_effect = [
+            Mock(data=[{"id": 3}]), Mock(data=[{"image_path": f"{OWNER}/3/a.png"}]),
+        ]
+        self.db.storage.from_.return_value.remove.side_effect = RuntimeError("private error")
+        response = self.client.delete(API + "/meals/3")
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("private", response.text)
+        self.query.delete.assert_not_called()
+
+    def test_meal_delete_checks_owner_and_all_image_paths_before_removal(self):
+        self.assertEqual(self.client.delete(API + "/meals/3").status_code, 404)
+        for path in [f"{OTHER}/3/b.jpg", f"{OWNER}/4/b.jpg", f"{OWNER}/3/../b.jpg"]:
+            self.query.execute.side_effect = [
+                Mock(data=[{"id": 3}]),
+                Mock(data=[{"image_path": f"{OWNER}/3/a.jpg"}, {"image_path": path}]),
+            ]
+            self.assertEqual(self.client.delete(API + "/meals/3").status_code, 503)
+        self.db.storage.from_.assert_not_called()
+        self.query.delete.assert_not_called()
+
     def test_missing_or_foreign_parent_prevents_nested_writes(self):
         for method, path, body, column in [
             ("POST", "/meal_items/", {"meal_id": 2, "item_name": "pear", "serving_size": 1}, "user_id"),

@@ -127,6 +127,28 @@ def save_meal_image(
     return image_path
 
 
+def remove_meal_images(supabase: Client, user_id: str, meal_id: int) -> None:
+    """Remove only photos recorded for this owner's meal before the FK cascade."""
+    scans = (
+        supabase.table("meal_scans")
+        .select("image_path")
+        .eq("user_id", user_id)
+        .eq("meal_id", meal_id)
+        .execute()
+    )
+    paths = [row["image_path"] for row in scans.data or []]
+    if not paths:
+        return
+
+    # The storage client has service privileges. Never trust a stored path
+    # pointing outside the exact folder used by save_meal_image.
+    folder = re.escape(f"{user_id}/{meal_id}/")
+    image_path = re.compile(folder + r"[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)")
+    if not all(image_path.fullmatch(path) for path in paths):
+        raise ValueError("Invalid meal image path")
+    supabase.storage.from_(SCAN_IMAGES_BUCKET).remove(paths)
+
+
 def summarize_nutrients(supabase: Client, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Total nutrients across the logged items, scaled by servings."""
     food_ids = list({item["food_item_id"] for item in items})
