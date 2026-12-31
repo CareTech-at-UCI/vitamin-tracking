@@ -31,7 +31,7 @@ export type DashboardVitaminCard = {
   percentage: number;
 };
 
-type DashboardWeekState = {
+export type DashboardWeekState = {
   vitamins: DashboardVitaminCard[];
   isLoading: boolean;
   error: string | null;

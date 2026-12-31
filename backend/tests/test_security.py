@@ -2,9 +2,11 @@
 
 import re
 from unittest import TestCase
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from fastapi.testclient import TestClient
+from httpx import ReadTimeout, RemoteProtocolError
+from supabase_auth.errors import AuthApiError, AuthRetryableError
 
 from app.api.core.config import Settings
 from app.api.core.security import MAX_BODY_BYTES, MinuteLimit
@@ -74,12 +76,35 @@ class SecurityTests(TestCase):
             self.assertTrue(limit.allow("one"))
 
     def test_invalid_and_expired_sessions(self):
-        self.db.auth.get_user.side_effect = RuntimeError("private upstream error")
+        self.db.auth.get_user.side_effect = AuthApiError("private upstream error", 403, "bad_jwt")
         for auth in ("Basic test", "Bearer ", "Bearer malformed token", "Bearer expired"):
             response = self.client.get(API + "/meals/", headers={"Authorization": auth})
             self.assertEqual(response.status_code, 401)
             self.assertNotIn("private", response.text)
         self.db.table.assert_not_called()
+        self.db.auth.get_user.assert_called_once_with("expired")
+
+    def test_disconnected_auth_retries_only_verification(self):
+        self.db.auth.get_user.side_effect = [RemoteProtocolError("closed"), Mock(user=self.user)]
+        self.assertEqual(self.client.get(API + "/meals/").status_code, 200)
+        self.assertEqual(self.db.auth.get_user.call_args_list, [call("test-session")] * 2)
+        self.query.execute.assert_called_once()
+
+    def test_auth_outage_denies_access_without_requesting_sign_in(self):
+        for error, attempts in [
+            (ReadTimeout("private"), 2), (RemoteProtocolError("private"), 2),
+            (AuthRetryableError("private", 503), 2),
+            (AuthApiError("private", 429, None), 1), (RuntimeError("private"), 1),
+        ]:
+            with self.subTest(error=type(error).__name__):
+                self.db.auth.get_user.reset_mock()
+                self.db.auth.get_user.side_effect = error
+                response = self.client.get(API + "/meals/")
+                self.assertEqual(response.status_code, 503)
+                self.assertEqual(self.db.auth.get_user.call_count, attempts)
+                self.assertNotIn("www-authenticate", response.headers)
+                self.assertNotIn("private", response.text)
+                self.db.table.assert_not_called()
 
     def test_foreign_account_ids_are_rejected_before_queries(self):
         for method, path in [

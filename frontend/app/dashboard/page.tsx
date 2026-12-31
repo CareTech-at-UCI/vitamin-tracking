@@ -1,10 +1,12 @@
 "use client";
 
+import { useDashboardWeekVitamins } from "@/lib/dashboard-week-vitamins";
 import Link from "next/link";
 import { useState } from "react";
 import { VitaminGoals, VitaminVisualization } from "@/app/dashboard/_components";
 
 export default function Dashboard() {
+    const week = useDashboardWeekVitamins();
     const [mobileTab, setMobileTab] = useState<"goals" | "visualization">("visualization");
 
     return (
@@ -34,11 +36,11 @@ export default function Dashboard() {
             <div className="flex flex-col md:flex-row gap-10 items-stretch">
 
                 <div className={`md:flex-[832] md:min-w-0 flex w-full md:w-auto ${mobileTab === "goals" ? "flex" : "hidden"} md:flex`}>
-                    <VitaminGoals onToggle={() => setMobileTab("visualization")} />
+                    <VitaminGoals week={week} onToggle={() => setMobileTab("visualization")} />
                 </div>
 
                 <div className={`md:flex-[473] md:min-w-0 flex w-full md:w-auto ${mobileTab === "visualization" ? "flex" : "hidden"} md:flex`}>
-                    <VitaminVisualization onToggle={() => setMobileTab("goals")} />
+                    <VitaminVisualization week={week} onToggle={() => setMobileTab("goals")} />
                 </div>
 
             </div>

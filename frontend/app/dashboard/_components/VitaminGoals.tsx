@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { ProgressBar } from "./ProgressBar";
 import { SearchBar } from "./SearchBar";
-import { useDashboardWeekVitamins } from "@/lib/dashboard-week-vitamins";
+import type { DashboardWeekState } from "@/lib/dashboard-week-vitamins";
 
-export function VitaminGoals({ onToggle }: { onToggle?: () => void }) {
+export function VitaminGoals({ week, onToggle }: { week: DashboardWeekState; onToggle?: () => void }) {
     const [filter, setFilter] = useState<"all" | "low">("all");
     const [search, setSearch] = useState("");
-    const { vitamins, isLoading, error } = useDashboardWeekVitamins();
+    const { vitamins, isLoading, error } = week;
 
     const filteredVitamins = vitamins.filter((v) => {
         const matchesSearch = v.name

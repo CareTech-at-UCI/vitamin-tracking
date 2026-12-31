@@ -5,7 +5,9 @@ from uuid import UUID
 
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from httpx import TransportError
 from supabase import Client
+from supabase_auth.errors import AuthApiError, AuthRetryableError, AuthSessionMissingError
 from supabase_auth.types import User
 
 from app.api.deps.supabase import get_supabase_admin
@@ -29,11 +31,18 @@ def get_verified_user(
     if not credentials or len(credentials.credentials.split()) != 1:
         raise unauthorized()
     try:
-        result = supabase.auth.get_user(credentials.credentials)
+        # A pooled connection can close between requests. Only replay the
+        # read-only verification, before the endpoint can perform any writes.
+        try:
+            result = supabase.auth.get_user(credentials.credentials)
+        except (TransportError, AuthRetryableError):
+            result = supabase.auth.get_user(credentials.credentials)
     except Exception as exc:
-        if getattr(exc, "status", None) in (429, 500, 502, 503, 504):
-            raise HTTPException(503, "Authentication service unavailable.") from exc
-        raise unauthorized() from exc
+        if isinstance(exc, AuthSessionMissingError) or (
+            isinstance(exc, AuthApiError) and exc.status in (400, 401, 403)
+        ):
+            raise unauthorized() from exc
+        raise HTTPException(503, "Authentication service unavailable.") from exc
     if not result or not result.user or getattr(result.user, "is_anonymous", False) is True:
         raise unauthorized()
     return result.user

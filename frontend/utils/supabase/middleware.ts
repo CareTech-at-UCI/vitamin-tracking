@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
+import { authUnavailableMessage, isAuthUnavailable } from "./auth-error";
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -21,6 +22,9 @@ export async function updateSession(request: NextRequest) {
   );
 
   const { data, error } = await supabase.auth.getClaims();
+  if (isAuthUnavailable(error)) {
+    return new NextResponse(authUnavailableMessage, { status: 503, headers });
+  }
   if (error || !data?.claims?.sub) {
     const redirect = NextResponse.redirect(new URL("/login", request.url));
     response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
