@@ -1,24 +1,18 @@
 "use client";
 
-import { useState, useEffect, JSX } from "react";
+import { useState, JSX } from "react";
 import { HiChevronDown, HiChevronRight } from "react-icons/hi";
 
 type VitaminDropdownProps = {
-  id: string;
   title: string;
   isActive?: boolean;
 };
 
 export default function VitaminDropdown({
-  id,
   title,
   isActive = false,
 }: VitaminDropdownProps): JSX.Element {
   const [open, setOpen] = useState(isActive);
-
-  useEffect(() => {
-    setOpen(isActive);
-  }, [isActive]);
 
   return (
     <div className="py-4">

@@ -46,8 +46,8 @@
 
   --font-display: var(--font-montserrat-alternates);
   --font-body: var(--font-instrument-sans);
-  --font-primary: var(--font-montserrat);
-  --font-secondary: var(--font-instrument);
+  --font-primary: var(--font-montserrat-alternates);
+  --font-secondary: var(--font-instrument-sans);
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);

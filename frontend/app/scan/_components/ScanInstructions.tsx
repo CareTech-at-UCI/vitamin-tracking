@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { scanInstructions } from "@/app/scan/_components/scanInstructions";
+import { scanInstructions } from "@/app/scan/_components/scanSteps";
 
 type ScanInstructionsProps = {
   onStartScan: () => void;
