@@ -39,7 +39,7 @@ export default function VitaminInfoContent() {
           {VITAMINS.map((v) => (
             <div key={v.id} id={`vitamin-${v.id}`}>
               <VitaminDropdown
-                id={v.id}
+                key={String(v.id === activeVitamin)}
                 title={v.title}
                 isActive={v.id === activeVitamin}
               />

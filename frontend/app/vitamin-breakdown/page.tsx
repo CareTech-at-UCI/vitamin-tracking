@@ -338,8 +338,7 @@ export default function VitaminBreakdownPage() {
                 <div className="space-y-2">
                   {drawerVitamins.map((v) => (
                     <VitaminDropdown
-                      key={v.id}
-                      id={v.id}
+                      key={`${v.id}-${v.id === drawerVitaminId}`}
                       title={v.label}
                       isActive={v.id === drawerVitaminId}
                     />

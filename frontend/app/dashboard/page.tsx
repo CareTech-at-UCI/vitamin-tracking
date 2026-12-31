@@ -50,7 +50,7 @@ export default function Dashboard() {
             {/* Recent Food button — bottom right */}
             <div className="hidden md:flex justify-end gap-3">
                 <Link
-                    href="/scan-instructions"
+                    href="/scan"
                     className="flex items-center gap-1 bg-[#26612F] text-[#FDFAE7] font-body font-medium text-[1.25rem] leading-none tracking-[-0.05em] px-6 py-2 rounded-full"
                 >
                     Scan Instructions

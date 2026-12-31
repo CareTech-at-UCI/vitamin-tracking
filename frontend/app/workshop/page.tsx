@@ -12,7 +12,7 @@ import {
   listTodos,
   updateTodo,
 } from "@/lib/workshop/todos-api";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 /**
  * Workshop: UI only - implement requests in `lib/workshop/todos-api.ts`
@@ -28,24 +28,31 @@ export default function WorkshopPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
 
-  const reload = useCallback(async () => {
-    setActionError(null);
-    setEditingId(null);
-    setEditingName("");
-    setLoading(true);
-    try {
-      const data = await listTodos();
-      setItems(data.items);
-    } catch (e) {
-      setActionError(e instanceof Error ? e.message : "Failed to load todos");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [refreshCount, setRefreshCount] = useState(0);
 
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    let active = true;
+    listTodos()
+      .then(({ items }) => {
+        if (active) setItems(items);
+      })
+      .catch((e) => {
+        if (active) setActionError(e instanceof Error ? e.message : "Failed to load todos");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [refreshCount]);
+
+  function reload() {
+    setActionError(null);
+    cancelRename();
+    setLoading(true);
+    setRefreshCount((count) => count + 1);
+  }
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -56,7 +63,7 @@ export default function WorkshopPage() {
     try {
       await createTodo(name);
       setNewName("");
-      await reload();
+      reload();
     } catch (e) {
       setActionError(e instanceof Error ? e.message : "Create failed");
     }
@@ -66,7 +73,7 @@ export default function WorkshopPage() {
     setActionError(null);
     try {
       await deleteTodo(id);
-      await reload();
+      reload();
     } catch (e) {
       setActionError(e instanceof Error ? e.message : "Delete failed");
     }
@@ -99,7 +106,7 @@ export default function WorkshopPage() {
     try {
       await updateTodo(original.id, trimmed);
       cancelRename();
-      await reload();
+      reload();
     } catch (e) {
       setActionError(e instanceof Error ? e.message : "Rename failed");
     }

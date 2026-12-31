@@ -66,9 +66,6 @@ importers:
         specifier: ^4.4.3
         version: 4.4.3
     devDependencies:
-      '@tailwindcss/oxide-darwin-arm64':
-        specifier: ^4.2.4
-        version: 4.2.4
       '@tailwindcss/postcss':
         specifier: ^4
         version: 4.2.4
@@ -5203,7 +5200,8 @@ snapshots:
   '@tailwindcss/oxide-android-arm64@4.2.4':
     optional: true
 
-  '@tailwindcss/oxide-darwin-arm64@4.2.4': {}
+  '@tailwindcss/oxide-darwin-arm64@4.2.4':
+    optional: true
 
   '@tailwindcss/oxide-darwin-x64@4.2.4':
     optional: true

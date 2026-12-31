@@ -3,24 +3,23 @@
 
  
 ## Table of Contents
-- [Project Overview](#-project-overview)
-- [Features](#-features)
-- [Tech Stack](#-tech-stack)
-- [Installation](#-installation)
-- [Feedback and Contributing](#-feedback-and-contributing)
-- [Authors](#-authors)
+- [Project Overview](#project-overview)
+- [Features](#features)
+- [Tech Stack](#tech-stack)
+- [Installation](#installation)
+- [Feedback and Contributing](#feedback-and-contributing)
+- [Authors](#authors)
 
 ## Project Overview
 
 At CareTech, our main mission is to build projects to promote early-disease detection. 
 
-**Vitamind** is designed to help users track their daily and weekly vitamin intake and understand how it impacts their cognitive health. By analyzing dietary habits, the application provides insights and recommendations to support better brain health over time and takes into each personal user's health and characteristics into account.
+**Vitamind** helps users track daily and weekly vitamin intake. Cognitive health analysis and personalized food recommendations are project goals.
 
 ## Features
 
 - Track daily vitamin intake
-- Analyze impact on cognitive health
-- Personalized insights and recommendations
+- Set personalized nutrient goals during onboarding
 - Food logging and categorization
 - Goal-based progress tracking
 
@@ -32,108 +31,66 @@ At CareTech, our main mission is to build projects to promote early-disease dete
 - **Machine Learning Libraries and Tools:** TensorFlow, YOLO, Roboflow
 - **Dataset**: UEC256 + Original Roboflow Dataset (yusuf.abraham@ui.ac.id)
 
-## Database Schema Notes
-
-- `supabase/migrations/` is the source of truth for database changes and is what `supabase db push` applies
-- `db/schema/` is kept as reference SQL only and should not be treated as the canonical migration history
-
 ## Installation
 
-### 0. Prerequisites
+### Start an existing checkout on macOS or Linux
 
-- **Node.js** and **pnpm** or **npm** — for the Next.js frontend
-- **Python 3.12** — for the FastAPI backend (`inference-sdk` does not currently support Python 3.13 or newer)
+Start both terminals in the repository root. The app and API run locally. The configured Supabase project provides authentication, database and storage. Food recognition calls Roboflow. Changes you make in the app can affect shared data.
 
-### 1. Clone the repository and use the workshop branch
-
-If you do not have the repo yet:
-
-```bash
-git clone https://github.com/CareTech-at-UCI/vitamin-tracking.git
-cd vitamin-tracking
-```
-
-Download the latest remote branches:
-
-```bash
-git fetch origin
-```
-
-### 2. Backend (terminal 1)
-
-Open a terminal at the **repository root**, then:
+**Terminal 1 — FastAPI**
 
 ```bash
 cd backend
-# macOS / Linux
-python3.12 -m venv .venv
-
-# Windows
-# py -3.12 -m venv .venv
+.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload --reload-dir app
 ```
 
-Activate the virtual environment:
-
-- **macOS / Linux:** `source .venv/bin/activate`
-- **Windows (Command Prompt):** `.venv\Scripts\activate.bat`
-
-Install dependencies (this is the same install the project expects):
-
-```bash
-python -m pip install -r requirements.txt
-```
-
-If `fastapi` is not found or installs incorrectly, try:
-
-```bash
-pip install "fastapi[standard]"
-```
-
-Create a **`.env`** file in the `backend` directory (not `.env.local`). Copy `backend/.env.example` and fill in your Supabase values.
-
-Optional: `CORS_ORIGINS` defaults to `http://localhost:3000,http://127.0.0.1:3000` so the frontend can call the API.
-
-Start the API (from `backend` with the venv active):
-
-```bash
-fastapi dev
-```
-
-If the CLI does not pick up the app automatically, run:
-
-```bash
-fastapi dev app/main.py
-```
-
-- **Interactive API docs:** [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) — use this to try each endpoint (e.g. todos under `/api/v1/todos`).
-
-### 3. Frontend (terminal 2)
-
-Use a **second terminal** at the repository root:
+**Terminal 2 — Next.js**
 
 ```bash
 cd frontend
-pnpm install
-# or: npm install
+pnpm dev --hostname 127.0.0.1
 ```
 
-Create **`frontend/.env.local`** (Next.js convention). Copy `frontend/.env.local.example` and set the secrets.
+Open [VitaMind](http://localhost:3000) or [sign in](http://localhost:3000/login). Keep both terminals running. Press Ctrl+C in each to stop. Restart both after changing environment files.
 
-Start the dev server:
+### First-time setup
+
+Use Python 3.12, Node.js 20.9+ and pnpm 10.18.3. The frontend enforces pnpm. Skip the clone if you already have a checkout.
 
 ```bash
-pnpm dev
-# or: npm run dev
+git clone https://github.com/CareTech-at-UCI/vitamin-tracking.git vitamind
+cd vitamind
+python3.12 -m venv backend/.venv
+backend/.venv/bin/python -m pip install -r backend/requirements.txt
+(cd frontend && pnpm install --frozen-lockfile)
+cp -n backend/.env.example backend/.env
+cp -n frontend/.env.local.example frontend/.env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000). For the workshop full-stack flow, open [http://localhost:3000/workshop](http://localhost:3000/workshop) — it should load todos from the backend when both servers are running and env vars are correct.
+On Windows, use `py -3.12 -m venv backend/.venv`, substitute `.venv\Scripts\python.exe` for `.venv/bin/python`, and copy the example files manually if missing.
 
-### 4. Quick verification checklist
+- Fill in both environment files for the same existing Supabase project. Use the publishable key in the frontend. Keep the service role key and Roboflow API key in `backend/.env` only.
+- Keep `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000` and allow `http://localhost:3000` in `CORS_ORIGINS`. For Google sign-in, allow the local `/auth/callback` redirect in Supabase.
+- Start the two servers above. Next.js fetches Google Fonts during compilation.
 
-1. **Two terminals:** Backend (`fastapi dev` in `backend/`) and frontend (`pnpm dev` or `npm run dev` in `frontend/`) run without errors.
-2. **Backend:** [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) loads and you can execute the endpoints from the UI.
-3. **Frontend ↔ backend:** With the API up, [http://localhost:3000/workshop](http://localhost:3000/workshop) fetches todos successfully (`NEXT_PUBLIC_API_URL` and backend `CORS_ORIGINS` must allow `http://localhost:3000`).
+### Quick checks
 
+1. Open [FastAPI docs](http://127.0.0.1:8000/docs) to check the API process. Open [nutrients](http://127.0.0.1:8000/api/v1/nutrients/) to check database connectivity. If the docs work but data requests fail with a DNS error, check the project URL and [Supabase project status](https://supabase.com/dashboard).
+2. Open [the workshop](http://localhost:3000/workshop) and click Refresh to check the browser → API → database path. The workshop uses a shared demo table.
+3. Open [scan instructions](http://localhost:3000/scan) to check camera access. [Dashboard preview](http://localhost:3000/dashboard?sample=1) uses sample data for the chart in development. Use a test account to verify personalized data.
+
+Run automated checks from the repository root. The backend tests use mocks. The frontend build checks production compilation.
+
+```bash
+(cd backend && .venv/bin/python -m unittest discover -s tests -v)
+(cd frontend && pnpm lint && pnpm exec tsc --noEmit && pnpm build)
+```
+
+### Database setup and release checks
+
+Routine local startup needs no database migrations. Track schema changes in `supabase/migrations/`. The SQL in `db/schema/` is for reference. The first migration expects existing tables, and two migrations share version `20261001000000`. Reconcile the baseline and version history against an isolated database before provisioning a new environment.
+
+Keep the API on loopback until routes accessing personal data enforce authentication and ownership. Test onboarding, scan logging, meal edits and deletion, dashboard totals and profile updates with separate test accounts before a public release.
 
 ## Feedback and Contributing
 At CareTech, we highly value giving and receiving constructive feedback because we know each individual's thoughts and experiences make our app better adjusted for users. 
