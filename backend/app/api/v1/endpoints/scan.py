@@ -96,6 +96,15 @@ async def infer_food(
 
     try:
         result["foods"] = scan_service.match_predictions_to_foods(supabase, result.get("predictions") or [])
+        if not result["foods"]:
+            # Keep manual choices separate from predictions. The user must
+            # select a catalog ID and confirm servings before logging.
+            result["choices"] = (
+                supabase.table("food_items")
+                .select("id, name, serving_description")
+                .order("name")
+                .execute().data or []
+            )
     except Exception as exc:
         raise HTTPException(status_code=500, detail="Food lookup failed.") from exc
     return result

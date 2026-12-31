@@ -19,7 +19,7 @@ export const scanInstructions: ScanInstruction[] = [
     description:
       "Hold your camera slightly back and center the food. The food and its plate or container should stay fully in view.",
     imageSrc: "/sandwhich-example-v1.jpg",
-    imageAlt: "Sandwhich centered inside the camera view",
+    imageAlt: "Sandwich centered inside the camera view",
   },
   {
     title: "Line up the grid",
@@ -29,12 +29,12 @@ export const scanInstructions: ScanInstruction[] = [
   {
     title: "Confirm scanning",
     description:
-      'Tap “Confirm Scanning” to let the model detect your food and estimate its serving size.',
+      'Tap “Confirm Scanning” and take or upload a photo.',
   },
   {
     title: "Check the detected food",
     description:
-      "Review everything that was detected, then adjust serving sizes or food items if needed.",
+      "Check the food and servings before logging. If recognition misses, search for your food or try another photo.",
   },
   {
     title: "Food logged",

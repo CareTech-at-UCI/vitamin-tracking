@@ -26,6 +26,7 @@ def table_returning(data: list[dict]) -> Mock:
     query = Mock()
     query.select.return_value = query
     query.in_.return_value = query
+    query.order.return_value = query
     query.execute.return_value = Mock(data=data)
     return query
 
@@ -65,6 +66,23 @@ class ScanEndpointTests(TestCase):
         self.assertFalse(temporary_paths[0].exists())
 
     @patch("app.api.v1.endpoints.scan.get_roboflow_client")
+    def test_missing_or_unmatched_detections_offer_choices_without_logging(self, get_client: Mock):
+        choices = [{"id": 13, "name": "sandwiches", "serving_description": "1 sandwich"}]
+        for predictions in ([], [{"class": "unknown", "confidence": 0.99}]):
+            get_client.return_value.infer.return_value = {"predictions": predictions}
+            catalog = table_returning(choices)
+            self.supabase.table.side_effect = [table_returning([]), catalog] if predictions else [catalog]
+            response = self.client.post(
+                "/scan/infer", files={"image": ("meal.jpg", image_bytes(), "image/jpeg")},
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["foods"], [])
+            self.assertEqual(response.json()["choices"], choices)
+            catalog.select.assert_called_once_with("id, name, serving_description")
+            self.supabase.rpc.assert_not_called()
+            self.supabase.storage.from_.assert_not_called()
+
+    @patch("app.api.v1.endpoints.scan.get_roboflow_client")
     def test_infer_rejects_unsupported_media(self, get_client: Mock) -> None:
         response = self.client.post(
             "/scan/infer",
@@ -97,6 +115,7 @@ class ScanEndpointTests(TestCase):
         self.assertEqual(response.status_code, 200)
         food_items.in_.assert_called_once_with("name", ["apple", "waffle"])
         foods = response.json()["foods"]
+        self.assertNotIn("choices", response.json())
         self.assertEqual([f["name"] for f in foods], ["apple", "waffle"])
         self.assertEqual(foods[0]["confidence"], 0.9)
 

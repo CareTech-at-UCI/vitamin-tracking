@@ -2,15 +2,16 @@
 
 import { useEffect, useState } from "react";
 import ConfirmFoodModal from "@/app/scan/_components/ConfirmFoodModal";
+import ChooseFoodModal from "@/app/scan/_components/ChooseFoodModal";
 import LogCompleted from "@/app/scan/_components/LogCompleted";
 import { type FoodItem } from "@/app/scan/_components/FoodItemRow";
 import ScanCameraModal from "@/app/scan/_components/ScanCameraModal";
 import ProceedStep from "@/app/scan/_components/ProceedStep";
 import { type DrawerSnap } from "@/app/scan/_components/Drawer";
 import { useScanChrome } from "@/app/scan/_components/ScanChromeContext";
-import { inferFoodImage, logScannedMeal } from "@/lib/scan/api";
+import { type FoodChoice, formatFoodName, inferFoodImage, logScannedMeal } from "@/lib/scan/api";
 
-type ScanStep = "proceed" | "scan" | "confirm" | "log-completed" | "closed";
+type ScanStep = "proceed" | "scan" | "choose" | "confirm" | "log-completed" | "closed";
 
 export default function ScanFoodFlow() {
   const { scanStartSignal } = useScanChrome();
@@ -27,6 +28,7 @@ function ScanFoodFlowSession() {
   const [proceedSnap, setProceedSnap] = useState<DrawerSnap>("expanded");
   const [loggedFoodItems, setLoggedFoodItems] = useState<FoodItem[]>([]);
   const [detectedFoodItems, setDetectedFoodItems] = useState<FoodItem[]>([]);
+  const [choices, setChoices] = useState<FoodChoice[]>([]);
   const [scannedImage, setScannedImage] = useState<Blob | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -44,7 +46,7 @@ function ScanFoodFlowSession() {
       setNavOverlay(proceedSnap === "dismissed" ? "none" : "blur");
       return;
     }
-    if (step === "confirm" || step === "log-completed") {
+    if (step === "choose" || step === "confirm" || step === "log-completed") {
       setNavOverlay("blur");
       return;
     }
@@ -60,20 +62,21 @@ function ScanFoodFlowSession() {
     setScanning(true);
     setScanError(null);
     try {
-      const detectedFoods = await inferFoodImage(image);
-      if (detectedFoods.length === 0) {
-        throw new Error("No food was detected. Reframe the food and try again.");
+      const { foods, choices = [] } = await inferFoodImage(image);
+      if (!foods.length && !choices.length) {
+        throw new Error("No food matched. Reframe the food and try again.");
       }
+      setScannedImage(image);
+      setChoices(choices);
       setDetectedFoodItems(
-        detectedFoods.map((food, index) => ({
+        foods.map((food, index) => ({
           id: index + 1,
-          name: food.name,
+          name: formatFoodName(food.name),
           servings: 1,
-          foodItemId: food.foodItemId,
+          foodItemId: food.id,
         })),
       );
-      setScannedImage(image);
-      setStep("confirm");
+      setStep(foods.length ? "confirm" : "choose");
     } catch (error) {
       setScanError(
         error instanceof Error ? error.message : "Food recognition failed. Please try again.",
@@ -106,6 +109,21 @@ function ScanFoodFlowSession() {
     );
   }
 
+  if (step === "choose") {
+    return (
+      <ChooseFoodModal
+        choices={choices}
+        onRetake={() => setStep("scan")}
+        onSelect={(food) => {
+          setDetectedFoodItems([{
+            id: 1, foodItemId: food.id, name: formatFoodName(food.name), servings: 1,
+          }]);
+          setStep("confirm");
+        }}
+      />
+    );
+  }
+
   if (step === "confirm") {
     return (
       <>
@@ -117,7 +135,7 @@ function ScanFoodFlowSession() {
         />
         <ConfirmFoodModal
           initialItems={detectedFoodItems}
-          onClose={() => setStep("scan")}
+          onClose={() => setStep(choices.length ? "choose" : "scan")}
           onAddMeal={async (items) => {
             const itemsToLog = items.filter((item) => item.servings > 0);
             await logScannedMeal(itemsToLog, scannedImage);

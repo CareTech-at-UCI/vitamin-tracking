@@ -7,14 +7,15 @@ type MatchedFood = {
   confidence: number;
 };
 
-type InferenceResult = {
-  foods?: MatchedFood[];
+export type FoodChoice = {
+  id: number;
+  name: string;
+  serving_description: string;
 };
 
-export type DetectedFood = {
-  foodItemId: number;
-  name: string;
-  confidence: number;
+type InferenceResult = {
+  foods: MatchedFood[];
+  choices?: FoodChoice[];
 };
 
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
@@ -52,19 +53,14 @@ export function mealTypeForTime(date: Date): MealType {
   return "snack";
 }
 
-export async function inferFoodImage(image: Blob): Promise<DetectedFood[]> {
+export async function inferFoodImage(image: Blob): Promise<InferenceResult> {
   const formData = new FormData();
   formData.append("image", image, image instanceof File ? image.name : "capture.jpg");
 
-  const result = await apiFetch<InferenceResult>("/api/v1/scan/infer", {
+  return apiFetch<InferenceResult>("/api/v1/scan/infer", {
     method: "POST",
     body: formData,
   });
-  return (result.foods ?? []).map((food) => ({
-    foodItemId: food.id,
-    name: formatFoodName(food.name),
-    confidence: food.confidence,
-  }));
 }
 
 export async function logScannedMeal(
